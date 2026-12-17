@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SAT Vocabulary Voyage 1 — Teacher | M2 Education</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',system-ui,sans-serif;background:#EFF6FF;color:#0F172A;min-height:100vh}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 60px}
+header{text-align:center;padding:20px 0 6px}
+.brand{font-size:13px;font-weight:700;letter-spacing:.14em;color:#2563EB;text-transform:uppercase}
+h1{font-family:'Nunito',sans-serif;font-weight:900;font-size:clamp(24px,5vw,36px);color:#0B2A4A;margin:6px 0 4px}
+.sub{color:#475569;font-size:15px}
+.card{background:#fff;border:1px solid #E4ECFC;border-radius:18px;padding:22px;box-shadow:0 6px 24px rgba(0,0,0,.06);margin-top:18px}
+label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
+input{width:100%;padding:12px 14px;border:2px solid #E4ECFC;border-radius:12px;font-size:16px;font-family:inherit}
+.btn{display:inline-block;border:none;cursor:pointer;font-family:'Nunito',sans-serif;font-weight:800;border-radius:14px;padding:12px 22px;font-size:16px;background:#2563EB;color:#fff;margin-top:16px}
+.btn:hover{background:#0B2A4A}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+.row>div{flex:1;min-width:200px}
+table{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #E4ECFC;vertical-align:top}
+th{font-family:'Nunito',sans-serif;color:#0B2A4A}
+.hidden{display:none!important}
+.err{color:#DC2626;font-weight:700;margin-top:10px}
+footer{text-align:center;color:#475569;font-size:13px;margin-top:34px}
+@media(max-width:640px){th:nth-child(4),td:nth-child(4){display:none}}
+</style></head><body>
+<div class="wrap">
+<header><div class="brand">M2 Education · Teacher Elise</div>
+<h1>SAT Vocabulary Voyage 1</h1><p class="sub">Teacher entrance · student results</p></header>
+<section id="gate" class="card">
+<label for="pw">Teacher password</label>
+<input type="password" id="pw" autocomplete="current-password">
+<button class="btn" id="enterBtn">Enter</button>
+<p class="err hidden" id="pwErr">Wrong password.</p>
+</section>
+<section id="panel" class="card hidden">
+<div class="row"><div><label for="search">Search student name</label>
+<input type="text" id="search" placeholder="Type a name..."></div>
+<button class="btn" id="csvBtn">Export CSV</button>
+<button class="btn" id="refreshBtn">Refresh</button></div>
+<p class="sub" id="count" style="margin-top:12px"></p>
+<table><thead><tr><th>Student</th><th>Lesson</th><th>Score</th><th>Date</th></tr></thead>
+<tbody id="rows"></tbody></table>
+</section>
+<footer><a href="index.html" style="color:inherit">Back to practice</a></footer>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVldmZsbmtoY3JhbW9xYXh2b29vIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMjA0NzEsImV4cCI6MjExMTg5NjQ3MX0.T5_9D7rtUAmsTPzGbrZ7VSXoavaPHI2YyvEx_VRhzQY';
+let all=[];
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+async function load(){
+  const url='https://eevflnkhcramoqaxvooo.supabase.co/rest/v1/results?book=eq.sat-vocabulary-voyage-1&select=name,class,lesson,score,correct_count,total_count,submitted_at&order=submitted_at.desc&limit=1000';
+  const r=await fetch(url,{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
+  all=r.ok?await r.json():[];
+  render();
+}
+function render(){
+  const q=$('search').value.trim().toLowerCase();
+  const rows=all.filter(x=>!q||(x.name||'').toLowerCase().includes(q));
+  $('count').textContent=rows.length+' result(s)';
+  $('rows').innerHTML=rows.map(x=>'<tr><td><b>'+esc(x.name)+'</b>'+(x.class?'<br><span style="color:#475569">'+esc(x.class)+'</span>':'')+'</td><td>'+esc((x.lesson||'').replace('SAT Vocabulary Voyage 1 — ',''))+'</td><td><b>'+x.correct_count+' / '+x.total_count+'</b></td><td>'+new Date(x.submitted_at).toLocaleString()+'</td></tr>').join('')||'<tr><td colspan="4">No results yet.</td></tr>';
+}
+$('enterBtn').onclick=()=>{
+  if($('pw').value==='971013'){$('gate').classList.add('hidden');$('panel').classList.remove('hidden');load();}
+  else $('pwErr').classList.remove('hidden');
+};
+$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')$('enterBtn').click()});
+$('search').addEventListener('input',render);
+$('refreshBtn').onclick=load;
+$('csvBtn').onclick=()=>{
+  const head='name,class,lesson,score,total,submitted_at\n';
+  const body=all.map(x=>[x.name,x.class,x.lesson,x.correct_count,x.total_count,x.submitted_at].map(v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"').join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([head+body],{type:'text/csv'}));
+  a.download='sat-vocabulary-voyage-1-results.csv';a.click();URL.revokeObjectURL(a.href);
+};
+</script></body></html>

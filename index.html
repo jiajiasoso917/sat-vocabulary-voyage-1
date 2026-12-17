@@ -126,7 +126,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;margin-top:34px;line-
     <p class="sub" id="resMsg"></p>
     <div class="copyline" id="copyLine"></div>
     <button class="btn btn-accent" id="copyBtn">Copy score line</button>
-    <p style="color:var(--muted);font-size:14px;margin-top:10px">Scores on this page are not saved. Copy the line above and send it to Teacher Elise.</p>
+    <p style="color:var(--muted);font-size:14px;margin-top:10px">Your score has been saved for Teacher Elise. You can also copy the line above and send it to her.</p>
     <div class="modes" style="justify-content:center">
       <button class="btn btn-primary" id="againBtn">Practice again</button>
       <button class="btn btn-ghost" id="backHome2">All Days</button>
@@ -138,7 +138,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;margin-top:34px;line-
   </div>
 </section>
 
-<footer>SAT Vocabulary Voyage 1 · M2 Education | Teacher Elise<br>Words and SAT Check questions transcribed from the Voyage 1 booklet.</footer>
+<footer>SAT Vocabulary Voyage 1 · M2 Education | Teacher Elise · <a href="teacher.html" style="color:inherit">Teacher</a><br>Words and SAT Check questions transcribed from the Voyage 1 booklet.</footer>
 </div>
 
 <script src="questions1.js"></script><script src="questions2.js"></script><script src="questions3.js"></script><script src="questions4.js"></script><script src="questions5.js"></script>
@@ -240,6 +240,14 @@ $('nextBtn').onclick=()=>{
   quiz.idx++;
   if(quiz.idx<quiz.items.length)renderQ();else finish();
 };
+let postedSig='';
+function saveScore(lesson,score,total){
+  try{
+    const sig=lesson+'|'+score+'|'+total+'|'+student.name+'|'+Date.now();
+    if(sig===postedSig)return;postedSig=sig;
+    fetch('https://eevflnkhcramoqaxvooo.supabase.co/rest/v1/results',{method:'POST',headers:{'apikey':'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVldmZsbmtoY3JhbW9xYXh2b29vIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMjA0NzEsImV4cCI6MjExMTg5NjQ3MX0.T5_9D7rtUAmsTPzGbrZ7VSXoavaPHI2YyvEx_VRhzQY','Authorization':'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVldmZsbmtoY3JhbW9xYXh2b29vIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMjA0NzEsImV4cCI6MjExMTg5NjQ3MX0.T5_9D7rtUAmsTPzGbrZ7VSXoavaPHI2YyvEx_VRhzQY','Content-Type':'application/json'},body:JSON.stringify({book:'sat-vocabulary-voyage-1',lesson:lesson,name:student.name,class:student.cls,score:score,correct_count:score,total_count:total}),keepalive:true}).catch(function(){});
+  }catch(e){}
+}
 function finish(){
   const total=quiz.items.length;
   $('resTitle').textContent=quiz.label+' — done!';
@@ -247,6 +255,7 @@ function finish(){
   $('resMsg').textContent=quiz.score===total?'Perfect crossing, sailor!':quiz.score>=total*0.7?'Strong sailing. Review the misses below.':'Keep sailing — review below and try again.';
   const dayPart=quiz.day?('Day '+quiz.day+' '+quiz.mode):quiz.mode;
   $('copyLine').textContent=student.name+' '+student.cls+' SAT Vocabulary Voyage 1 '+dayPart+': '+quiz.score+'/'+total;
+  saveScore('SAT Vocabulary Voyage 1 \u2014 '+dayPart,quiz.score,total);
   const list=$('reviewList');list.innerHTML='';
   quiz.log.forEach((entry,n)=>{
     const it=entry.item;const div=document.createElement('div');div.className='review-item';
