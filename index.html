@@ -68,7 +68,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;margin-top:34px;line-
 </style>
 </head>
 <body>
-<a href="teacher.html" aria-label="教师入口" style="position:fixed;top:12px;right:12px;z-index:9999;display:inline-block;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.92);color:#334155;border:1px solid rgba(100,116,139,.45);box-shadow:0 2px 10px rgba(15,23,42,.18);font:600 13px/1.2 system-ui,-apple-system,'Segoe UI',sans-serif;text-decoration:none">教师入口</a>
+
 <div class="wrap">
 <header>
   <div class="brand">M2 Education · Teacher Elise</div>
@@ -287,6 +287,138 @@ document.addEventListener('keydown',e=>{
   if(idx>=0&&buttons[idx]&&!buttons[idx].disabled)buttons[idx].click();
   else if(e.key==='Enter'&&!$('nextBtn').classList.contains('hidden'))$('nextBtn').click();
 });
+</script>
+<script>
+/* m2-local-progress v1 */
+/* m2-local-progress v1 — 本机进度页 (2026-12-24, 格格选定)
+   学生交成绩时 (POST .../rest/v1/results) 顺带把这一章的分数/日期存进本机
+   localStorage; 目录页显示「我的进度」并给做过的章节打勾。
+   不读服务器、不需要登录; 换设备或清浏览器记录就看不到 (页面上写明)。 */
+(function () {
+  "use strict";
+  var KEY = "m2-progress-v1";
+  function load() {
+    try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; }
+    catch (e) { return {}; }
+  }
+  function save(all) {
+    try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) {}
+  }
+  function record(p) {
+    if (!p || !p.book || !p.lesson) return null;
+    var total = Number(p.total_count), correct = Number(
+      p.correct_count != null ? p.correct_count : p.score);
+    if (!(total > 0) || isNaN(correct)) return null;
+    var all = load();
+    all[p.book] = all[p.book] || {};
+    var prev = all[p.book][p.lesson] || {};
+    all[p.book][p.lesson] = {
+      correct: correct, total: total,
+      pct: Math.round(correct / total * 100),
+      date: new Date().toISOString().slice(0, 10),
+      page: (typeof location !== "undefined" ? location.pathname : ""),
+      attempts: (prev.attempts || 0) + 1
+    };
+    save(all);
+    return all[p.book][p.lesson];
+  }
+  function entries() { /* [{book, lesson, correct, total, pct, date, page}] */
+    var all = load(), out = [];
+    Object.keys(all).forEach(function (book) {
+      Object.keys(all[book]).forEach(function (lesson) {
+        var e = all[book][lesson]; e.book = book; e.lesson = lesson; out.push(e);
+      });
+    });
+    return out.sort(function (a, b) {
+      return String(a.lesson).localeCompare(String(b.lesson), undefined, { numeric: true });
+    });
+  }
+  function summarize(list) {
+    if (!list.length) return null;
+    var pct = Math.round(list.reduce(function (s, e) { return s + e.pct; }, 0) / list.length);
+    return { done: list.length, avgPct: pct };
+  }
+  /* 截获交成绩的 fetch, 原请求照常发, 失败也不影响刷题 */
+  if (typeof window !== "undefined" && window.fetch && !window.__m2ProgressWrapped) {
+    window.__m2ProgressWrapped = true;
+    var origFetch = window.fetch;
+    window.fetch = function (input, init) {
+      try {
+        var url = typeof input === "string" ? input : (input && input.url) || "";
+        var method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
+        if (method === "POST" && url.indexOf("/rest/v1/results") !== -1 &&
+            init && typeof init.body === "string") {
+          record(JSON.parse(init.body));
+        }
+      } catch (e) {}
+      return origFetch.apply(this, arguments);
+    };
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function isDirectory() {
+    var p = location.pathname;
+    return p === "/" || /\/index\.html?$/.test(p) || !/chapter|lesson|unit|book\d/i.test(p);
+  }
+  function render() {
+    var list = entries();
+    if (!list.length || !isDirectory() || document.getElementById("m2-progress")) return;
+    var sum = summarize(list);
+    /* 下一章: 目录里 chapter-N 链接中第一个没做过的 */
+    var donePages = {}, doneLessons = {};
+    list.forEach(function (e) { donePages[e.page] = e; doneLessons[e.lesson] = e; });
+    var next = null;
+    document.querySelectorAll("a[href]").forEach(function (a) {
+      var path = new URL(a.getAttribute("href"), location.href).pathname;
+      var hit = donePages[path];
+      if (!hit) { /* 退而按链接文字对 lesson 名, 如 Chapter 1 (不能误伤 Chapter 10) */
+        Object.keys(doneLessons).forEach(function (lesson) {
+          var re = new RegExp("\\b" + lesson.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b(?!\\d)", "i");
+          if (!hit && re.test(a.textContent)) hit = doneLessons[lesson];
+        });
+      }
+      if (hit && !a.querySelector(".m2-done-badge")) {
+        var b = document.createElement("span");
+        b.className = "m2-done-badge";
+        b.textContent = " ✓ " + hit.correct + "/" + hit.total + " (" + hit.pct + "%)";
+        b.style.cssText = "color:#1e7a34;font-weight:bold;font-size:.85em";
+        a.appendChild(b);
+      }
+      if (!hit && !next && /chapter-\d+/i.test(path)) next = a;
+    });
+    var rows = list.map(function (e) {
+      return "<li>✓ " + esc(e.lesson) + " — " + e.correct + "/" + e.total +
+        " (" + e.pct + "%) · " + esc(e.date) + "</li>";
+    }).join("");
+    var box = document.createElement("section");
+    box.id = "m2-progress";
+    box.style.cssText = "background:#fff;border:1px solid #e3d8c8;border-left:5px solid #5b6b3f;" +
+      "border-radius:12px;padding:16px 20px;margin:20px auto;max-width:860px;" +
+      "font-family:Georgia,'Times New Roman',serif;color:#2b2118";
+    box.innerHTML =
+      "<h2 style='margin:0 0 6px;color:#7a4a21;border:0;font-size:20px'>我的进度 My Progress</h2>" +
+      "<p style='margin:0 0 8px'>已完成 <strong>" + sum.done + "</strong> 章 · 平均 <strong>" +
+      sum.avgPct + "%</strong>" +
+      (next ? " · 下一章 Next: <a href='" + esc(next.getAttribute("href")) + "'>" +
+        esc(next.textContent.trim().slice(0, 60)) + "</a>" : "") + "</p>" +
+      "<ul style='margin:0;padding-left:20px'>" + rows + "</ul>" +
+      "<p style='margin:10px 0 0;font-size:13px;color:#888'>进度只存在这台设备上，" +
+      "换手机/电脑或清除浏览器记录就看不到；成绩照常发给老师。" +
+      "Progress is saved on this device only.</p>";
+    var wrap = document.querySelector(".wrap") || document.body;
+    wrap.insertBefore(box, wrap.firstChild);
+  }
+  if (typeof document !== "undefined") {
+    if (document.readyState === "loading")
+      document.addEventListener("DOMContentLoaded", render);
+    else render();
+  }
+  if (typeof window !== "undefined")
+    window.__m2Progress = { record: record, entries: entries, summarize: summarize, render: render };
+})();
 </script>
 </body>
 </html>
